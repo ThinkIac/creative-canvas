@@ -2,6 +2,8 @@
   import { onMount, tick } from 'svelte'
   import { splitLayer } from '../lib/time.js'
   import CanvasStage from './CanvasStage.svelte'
+  import LayerEditor from './LayerEditor.svelte'
+  import { LAYER_EDITOR_PROTOCOL } from '../lib/layer-editor-contract.js'
   import Timeline from './Timeline.svelte'
   import { parseSpec } from '../lib/protocol.js'
   import { editLayers } from '../lib/edit.js'
@@ -50,13 +52,49 @@
   async function loadSupoclip(){try{const response=await fetch('/supoclip/api/info');if(!response.ok){supoclip=null;return}const info=await response.json();supoclip=info.success&&info.id==='supoclip'?info:null}catch{supoclip=null}}
   async function loadAdaStudio(){try{const response=await fetch('/ada-studio/api/formats');if(!response.ok){adaStudio=null;return}const info=await response.json();adaStudio=info.success&&info.protocol==='thinkiac.creative-canvas.formats/v1'?info:null}catch{adaStudio=null}}
   async function loadCodeCinema(){try{const response=await fetch('/creative-code/api/info');if(!response.ok){codeCinema=null;return}const info=await response.json();codeCinema=info.success&&info.id==='creative-code'?info:null}catch{codeCinema=null}}
+  let layerEditors = [], layerEditor = null
+  async function loadLayerEditors() {
+    try {
+      const result = await api('/creative-canvas/api/layer-editors')
+      if (result.protocol === LAYER_EDITOR_PROTOCOL) layerEditors = result.editors
+    } catch { layerEditors = [] }
+  }
+
+  function openLayerEditor(editor, layer = null) {
+    if (!layer && layers.length >= 100) { notice = 'This project already has 100 layers.'; return }
+    stopPlayback()
+    layerEditor = { editor, layer, project: spec.metadata }
+  }
+
+  async function applyLayerEditor({ detail }) {
+    const { editor, layer: original, project } = layerEditor
+    if (spec.metadata !== project) { layerEditor = null; return }
+    const existing = original && layers.find(layer => layer.id === original.id)
+    if (original && !existing) { layerEditor = null; return }
+    const layer = existing || {
+      id: crypto.randomUUID(), type: 'image', value: editor.label, x: .5, y: .5,
+      scale: .5, width: .5, height: .5, fit: 'contain',
+      timing: { start: spec.document.duration && time < spec.document.duration ? time : 0, duration: null, offset: 0 },
+    }
+    const updated = { ...layer, src: detail.src, extensions: { ...layer.extensions, ...detail.extensions } }
+    const next = existing ? layers.map(layer => layer.id === updated.id ? updated : layer) : [...layers, updated]
+    spec = { ...parseSpec({ ...spec, layers: next, pages: [{ ...page, layers: next }] }), metadata: project }
+    layerEditor = null
+    selected = updated
+    record()
+    await tick()
+    await stage?.reload()
+    stage?.selectLayer(updated.id)
+    panel = 'layers'
+    mobileSheet = null
+  }
   async function loadSources(){try{const data=await api('/creative-canvas/api/sources');sources=data.success&&data.protocol==='thinkiac.creative-canvas.sources/v1'?data.sources||[]:[]}catch{sources=[]}}
   function generated(event){openProject({detail:{project:event.detail.project}});notice=(event.detail.warnings||[]).join(' ');exportFormat='mp4';void loadProjects()}
   let saveChain=Promise.resolve()
   let time=0,playing=false,frame=0,lastFrame=0,exporting=false,exportFormat='png',beforeProjectIds=[],afterProjectIds=[]
   $: page=spec.pages[0];$: canvas=page.canvas;$: layers=page.layers;$: active=selected&&layers.find(item=>item.id===selected.id)
 
-  onMount(()=>{const setTheme=()=>{try{theme=localStorage.getItem('agent:theme')==='light'?'light':'dark'}catch{theme='dark'}};const storage=e=>e.key==='agent:theme'&&setTheme();const leave=()=>{if(spec.metadata.projectId)void persist()};const register=event=>{const action=event.detail;if(!action?.id||headerActions.some(item=>item.id===action.id))return;headerActions=[...headerActions,action].sort((a,b)=>(a.order||100)-(b.order||100))};const registerFormats=declaration=>{const formats=normalizeCreativeFormats(declaration);if(formats.length)registeredFormats=[...registeredFormats,...formats].filter((format,index,all)=>all.findIndex(item=>item.package===format.package&&item.id===format.id)===index)};const formatEvent=event=>registerFormats(event.detail);setTheme();const projectId=new URLSearchParams(window.location.search).get('project')||'';window.CreativeCanvasHeader={protocol:'thinkiac.creative-canvas.header-actions/v1',register:action=>register({detail:action})};window.CreativeCanvasFormats={protocol:'thinkiac.creative-canvas.formats/v1',register:registerFormats};window.addEventListener('creative-canvas:header-register',register);window.addEventListener('creative-canvas:format-register',formatEvent);window.addEventListener('storage',storage);window.addEventListener('pagehide',leave);void loadProjects(projectId);void loadGenerator();void loadRemotion();void loadSupoclip();void loadAdaStudio();void loadCodeCinema();void loadHeaderActions();void loadSources();return()=>{window.removeEventListener('creative-canvas:header-register',register);window.removeEventListener('creative-canvas:format-register',formatEvent);window.removeEventListener('storage',storage);window.removeEventListener('pagehide',leave);clearTimeout(saveTimer);cancelAnimationFrame(frame)}})
+  onMount(()=>{const setTheme=()=>{try{theme=localStorage.getItem('agent:theme')==='light'?'light':'dark'}catch{theme='dark'}};const storage=e=>e.key==='agent:theme'&&setTheme();const leave=()=>{if(spec.metadata.projectId)void persist()};const register=event=>{const action=event.detail;if(!action?.id||headerActions.some(item=>item.id===action.id))return;headerActions=[...headerActions,action].sort((a,b)=>(a.order||100)-(b.order||100))};const registerFormats=declaration=>{const formats=normalizeCreativeFormats(declaration);if(formats.length)registeredFormats=[...registeredFormats,...formats].filter((format,index,all)=>all.findIndex(item=>item.package===format.package&&item.id===format.id)===index)};const formatEvent=event=>registerFormats(event.detail);setTheme();const projectId=new URLSearchParams(window.location.search).get('project')||'';window.CreativeCanvasHeader={protocol:'thinkiac.creative-canvas.header-actions/v1',register:action=>register({detail:action})};window.CreativeCanvasFormats={protocol:'thinkiac.creative-canvas.formats/v1',register:registerFormats};window.addEventListener('creative-canvas:header-register',register);window.addEventListener('creative-canvas:format-register',formatEvent);window.addEventListener('storage',storage);window.addEventListener('pagehide',leave);void loadProjects(projectId);void loadGenerator();void loadRemotion();void loadSupoclip();void loadAdaStudio();void loadCodeCinema();void loadHeaderActions();void loadSources();void loadLayerEditors();return()=>{window.removeEventListener('creative-canvas:header-register',register);window.removeEventListener('creative-canvas:format-register',formatEvent);window.removeEventListener('storage',storage);window.removeEventListener('pagehide',leave);clearTimeout(saveTimer);cancelAnimationFrame(frame)}})
   async function api(url,options){const response=await fetch(url,options);if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json()}
   async function loadHeaderActions(){try{const data=await api('/creative-canvas/api/header-actions');if(data.success&&data.protocol==='thinkiac.creative-canvas.header-actions/v1')headerActions=(data.actions||[]).sort((a,b)=>(a.order||100)-(b.order||100))}catch{headerActions=[]}}
   async function loadProjects(projectId=''){loading=true;try{const data=await api('/creative-canvas/api/projects');projects=data.success?data.projects:legacyProjects();const project=projectId&&projects.find(item=>item.id===projectId);if(project)openProject({detail:{project}});else if(projectId)notice='Project not found.'}catch{projects=legacyProjects()}finally{loading=false}}
@@ -401,6 +439,9 @@
             <input aria-label="Upload video or audio" type="file" accept="video/mp4,video/webm,audio/mpeg,audio/wav,audio/ogg,audio/mp4" on:change={importMedia}>
             {@html lucideIcon('film')}<strong>Video or audio</strong>
           </label>
+          {#each layerEditors as editor (editor.id)}
+            <button class="asset" on:click={() => openLayerEditor(editor)}>{@html lucideIcon('box')}<strong>{editor.label}</strong></button>
+          {/each}
           <button class="asset" on:click={()=>showPanel('icons')}>{@html lucideIcon('shapes')}<strong>Icons</strong></button>
         </div>
         <h3>Shapes</h3>
@@ -450,6 +491,9 @@
     </aside>
     <CanvasStage bind:this={stage} {spec} {time} {playing} on:change={canvasChanged} on:select={(e)=>selected=e.detail.layer} on:error={(e)=>notice=e.detail.message}/>
     <aside class:mobile-open={mobileSheet==='inspector'} class:panel-visible={inspectorOpen} class="inspector"><button class="panel-close" aria-label="Close settings" on:click={()=>closePanel('inspector')}>{@html lucideIcon('x')}</button><header><small>{active?'Selected element':'Page'}</small><h2>{active?(layerLabels[active.type]||'Layer'):'Canvas properties'}</h2></header>{#if active}<div class="fields">
+      {#each layerEditors.filter(editor => active.type === 'image' && Object.hasOwn(active.extensions || {}, editor.id)) as editor (editor.id)}
+        <button class="wide" on:click={() => openLayerEditor(editor, active)}>Edit {editor.label}</button>
+      {/each}
       {#if active.type==='video'}
         <label class="wide">Framing
           <select value={active.videoFit||'width'} on:change={e=>patchLayer({detail:{id:active.id,changes:{videoFit:e.target.value}}})}>
@@ -486,6 +530,10 @@
     {/each}
   </nav>
 </div>{/if}
+{#if layerEditor}
+  <LayerEditor editor={layerEditor.editor} layer={layerEditor.layer} documentSize={spec.document} {theme}
+    on:apply={applyLayerEditor} on:close={() => layerEditor = null}/>
+{/if}
 {#if exportModalOpen}
   <dialog class="export-modal" aria-labelledby="export-title" use:showExportDialog on:cancel={cancelExport}>
     <header class="modal-heading">

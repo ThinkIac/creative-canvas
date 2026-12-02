@@ -34,3 +34,43 @@ Browser tests use Puppeteer, Chromium, and a local HTTP server. Video and GIF ex
 ### Layer extension data
 
 A layer may contain `extensions`, an object keyed by package identifier. Each value is a JSON object owned by that package. The editor preserves up to 16 entries, each limited to 100,000 serialized characters; invalid entries are ignored. Extension data is opaque and is never executed by Creative Canvas. Packages remain responsible for validating their own data and supplying their editor and renderer.
+
+### Embedded layer editors
+
+A Thinkiac package can declare one editor in its `package.json`:
+
+```json
+{
+  "manifest": {
+    "creativeCanvasLayerEditor": {
+      "protocol": "thinkiac.creative-canvas.layer-editor/v1",
+      "label": "Example scene",
+      "route": "api/layer-editor"
+    }
+  }
+}
+```
+
+Serve the editor as HTML at that package's GET route. Creative Canvas discovers
+installed manifests through `GET /creative-canvas/api/layer-editors` and opens
+the editor in a sandboxed iframe. The editor appears under **Add** and, for
+layers it owns, under **Settings**. Bundle dependencies into the editor page
+and avoid relying on shared origin storage or cookies inside the iframe.
+
+Each message contains `protocol: "thinkiac.creative-canvas.layer-editor/v1"`.
+The iframe sends `{ type: "ready" }` once its listener is installed. The host
+replies with `{ type: "init", data, width, height, theme }`. `data` is the
+package's saved extension object when reopening a layer and is absent for a
+new layer. The host sends `{ type: "theme", theme }` when the theme changes.
+The iframe sends `{ type: "apply", data, image }` to save, with a JSON object
+and a PNG data URL up to 4,000,000 characters. It can also report startup
+failure with `{ type: "error", message }`.
+
+Creative Canvas checks the sending iframe and stores the data under the
+package directory name in `layer.extensions`. It uses the PNG for the
+stage, timeline, and exports. Editing replaces the PNG and the package's data
+while preserving the layer ID, timing, transforms, and other extensions.
+
+With the `canvas-threejs` package installed, use **Add → Three.js Scene**.
+Create multiple independently editable objects in one camera view, or add
+multiple scenes as separate Canvas layers.

@@ -1,3 +1,4 @@
+import { discoverLayerEditors, LAYER_EDITOR_PROTOCOL } from './lib/layer-editors.js'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { importMedia, readMedia, mediaPath } from './lib/media.js'
@@ -161,6 +162,11 @@ export function routerFormats() {
 export async function routerStudioCapabilities() {
   /** @register_router api/studio-capabilities @method GET */
   return { success: true, protocol: 'thinkiac.studio-capability', version: '1.0', capabilities: await studioCapabilities() }
+}
+
+export async function routerLayerEditors() {
+  /** @register_router api/layer-editors @method GET */
+  return { success: true, protocol: LAYER_EDITOR_PROTOCOL, editors: await discoverLayerEditors() }
 }
 
 export async function routerSources() {
