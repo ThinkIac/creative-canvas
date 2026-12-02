@@ -30,3 +30,7 @@ npm test
 ```
 
 Browser tests use Puppeteer, Chromium, and a local HTTP server. Video and GIF exports use FFmpeg. See [AGENT.md](AGENT.md) for the document contract and agent tools.
+
+### Layer extension data
+
+A layer may contain `extensions`, an object keyed by package identifier. Each value is a JSON object owned by that package. The editor preserves up to 16 entries, each limited to 100,000 serialized characters; invalid entries are ignored. Extension data is opaque and is never executed by Creative Canvas. Packages remain responsible for validating their own data and supplying their editor and renderer.
