@@ -1,0 +1,20 @@
+# Dependencies and test output
+/node_modules/
+/coverage/
+*.log
+
+# Local runtime data and generated files
+/.database
+/.database-*
+/.logos/
+/uploads/
+/public/creative-canvas/
+
+# Local environment configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# OS metadata
+.DS_Store
