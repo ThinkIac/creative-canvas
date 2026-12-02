@@ -1,0 +1,162 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import puppeteer from 'puppeteer'
+import { getIcon } from '../lib/catalog.js'
+import { routerIcon } from '../index.js'
+
+const require = createRequire(import.meta.url)
+const logosRequire = createRequire(path.resolve(path.dirname(require.resolve('logos')), '../../package.json'))
+const { SvelteEngine } = logosRequire('./dist/src/modules/views/engine.js')
+const express = logosRequire('express')
+const root = path.resolve(import.meta.dirname, '..')
+
+test('browser: abre um criativo e permite adicionar texto e formas', { timeout: 60000 }, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'creative-canvas-browser-'))
+  let browser, server
+  try {
+    const html = await new SvelteEngine(directory).render(path.join(root, 'views/Index.svelte'), 'creative-canvas__Browser', {}, path.resolve(root, '..'))
+    const app = express()
+    app.use('/svelte-cache', express.static(directory))
+    app.get('/', (_, res) => res.type('html').send(html))
+    app.get('/creative-canvas/api/icons', (_, res) => res.json({ success: true, icons: [{ id: 'simple-icons:youtubeshorts', ...getIcon('simple-icons:youtubeshorts') }] }))
+    app.get('/creative-canvas/api/icon', (req, res) => {
+      const payload = routerIcon(req)
+      if (payload.body !== undefined) return res.send(payload.body)
+      res.json(payload)
+    })
+    app.get('/creative-canvas/api/projects', (_, res) => res.json({ success: true, projects: [] }))
+    app.post('/creative-canvas/api/projects', (_, res) => res.json({ success: true, project: { id: 'project-1', revision: 1 } }))
+    server = await new Promise(resolve => {
+      const instance = app.listen(0, '127.0.0.1', () => resolve(instance))
+    })
+    browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] })
+    const page = await browser.newPage()
+    const errors = []
+    page.on('pageerror', error => { errors.push(error.message); console.error('Browser:',error.message) })
+    page.setDefaultTimeout(8000)
+    await page.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('.new-project')
+    await page.click('.new-project')
+    await page.click('.project-choices .primary')
+    await page.click('.quick button:first-child')
+    await page.waitForSelector('.editor')
+    await page.waitForFunction(() => !document.querySelector('.loading'))
+    await page.click('.tools button[aria-label="Add"]')
+    await page.click('.library button.asset:first-child')
+    await page.click('.tools button[aria-label="Settings"]')
+    await page.waitForSelector('.inspector select')
+    const docked = await page.evaluate(() => {
+      const stage = document.querySelector('.stage').getBoundingClientRect()
+      const library = document.querySelector('.library').getBoundingClientRect()
+      const inspector = document.querySelector('.inspector').getBoundingClientRect()
+      return library.right <= stage.left && stage.right <= inspector.left
+    })
+    assert.ok(docked)
+    await page.select('.inspector select', 'right')
+    assert.equal(await page.$eval('.inspector select', el => el.value), 'right')
+    await page.click('.tools button[aria-label="Layers"]')
+    await page.waitForFunction(() => document.querySelectorAll('.layer-row').length === 1)
+    await page.click('.tools button[aria-label="Add"]')
+    await page.click('[aria-label="Circle"]')
+    await page.click('.tools button[aria-label="Layers"]')
+    await page.waitForFunction(() => document.querySelectorAll('.layer-row').length === 2)
+    await page.click('.tools button[aria-label="Add"]')
+    await page.click('.library button::-p-text(Icons)')
+    await page.waitForSelector('.icon-grid button')
+    await page.click('.icon-grid button')
+    await page.waitForFunction(() => document.querySelectorAll('.layer-row').length === 3)
+    assert.equal(await page.$('.stage .loading.error'), null)
+    await page.click('.static-actions button')
+    await page.$eval('[aria-label="Project duration"]', el => {el.value='3';el.dispatchEvent(new Event('change',{bubbles:true}))})
+    await page.waitForSelector('.clip')
+    await page.click('.track .name')
+    await page.click('.clip-tabs button:nth-child(2)')
+    await page.select('[aria-label="Entry animation"]','fade')
+    await page.click('.clip-tabs button:first-child')
+    await page.$eval('[aria-label="Timeline position"]',el=>{el.value='1';el.dispatchEvent(new Event('input',{bubbles:true}))})
+    await page.evaluate(()=>[...document.querySelectorAll('button')].find(el=>el.textContent==='Split here').click())
+    await page.waitForFunction(()=>document.querySelectorAll('.clip').length===4)
+    await page.click('[aria-label="Play"]')
+    await page.waitForSelector('[aria-label="Pause"]')
+    await page.click('[aria-label="Pause"]')
+    await page.click('.export-button')
+    await page.waitForSelector('dialog[open]')
+    const formatLabels = await page.$$eval('.format-options strong', options => options.map(option => option.textContent))
+    assert.ok(formatLabels.includes('GIF'))
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('dialog[open]', { hidden: true })
+    page.once('dialog', dialog => dialog.dismiss())
+    await page.click('.layer-row:first-child button[aria-label="Delete layer"]')
+    assert.equal((await page.$$('.layer-row')).length, 4)
+    page.once('dialog', dialog => dialog.accept())
+    await page.click('.layer-row:first-child button[aria-label="Delete layer"]')
+    await page.waitForFunction(()=>document.querySelectorAll('.layer-row').length===3)
+    assert.deepEqual(errors, [])
+  } finally {
+    await browser?.close()
+    server?.closeAllConnections?.()
+    await new Promise(resolve => server ? server.close(resolve) : resolve())
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('browser mobile: abre os elementos ao tocar em Add', { timeout: 60000 }, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'creative-canvas-mobile-'))
+  let browser, server
+  try {
+    const html = await new SvelteEngine(directory).render(path.join(root, 'views/Index.svelte'), 'creative-canvas__Mobile', {}, path.resolve(root, '..'))
+    const app = express()
+    app.use('/svelte-cache', express.static(directory))
+    app.get('/', (_, res) => res.type('html').send(html))
+    app.get('/creative-canvas/api/icons', (_, res) => res.json({ success: true, icons: [{ id: 'simple-icons:youtubeshorts', ...getIcon('simple-icons:youtubeshorts') }] }))
+    app.get('/creative-canvas/api/icon', (req, res) => {
+      const payload = routerIcon(req)
+      if (payload.body !== undefined) return res.send(payload.body)
+      res.json(payload)
+    })
+    app.get('/creative-canvas/api/projects', (_, res) => res.json({ success: true, projects: [] }))
+    app.post('/creative-canvas/api/projects', (_, res) => res.json({ success: true, project: { id: 'project-1', revision: 1 } }))
+    server = await new Promise(resolve => {
+      const instance = app.listen(0, '127.0.0.1', () => resolve(instance))
+    })
+    browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] })
+    const page = await browser.newPage()
+    await page.setViewport({ width: 390, height: 844, isMobile: true })
+    page.setDefaultTimeout(8000)
+    await page.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: 'domcontentloaded' })
+    await page.click('.new-project')
+    await page.click('.project-choices .primary')
+    await page.click('.quick button:first-child')
+    await page.waitForFunction(() => !document.querySelector('.loading'))
+    assert.equal(await page.$eval('.library', element => getComputedStyle(element).display), 'none')
+    await page.click('.mobile-tools button:first-child')
+    await page.waitForSelector('.library.mobile-open', { visible: true })
+    const keepsCanvasVisible = await page.evaluate(() => {
+      const stage = document.querySelector('.stage').getBoundingClientRect()
+      const sheet = document.querySelector('.library').getBoundingClientRect()
+      return stage.height > 0 && Math.abs(stage.bottom - sheet.top) <= 1
+    })
+    assert.ok(keepsCanvasVisible)
+    await page.click('.library button.asset:first-child')
+    await page.click('.mobile-tools button:nth-child(3)')
+    await page.waitForSelector('.inspector textarea', { visible: true })
+    await page.select('.inspector select', 'right')
+    assert.equal(await page.$eval('.inspector select', el => el.value), 'right')
+    await page.click('.mobile-tools button:nth-child(2)')
+    await page.waitForFunction(() => document.querySelectorAll('.layer-row').length === 1)
+    await page.click('.static-actions button')
+    await page.waitForSelector('.clip', { visible: true })
+    await page.click('.expand')
+    await page.waitForSelector('.clip', { hidden: true })
+    await page.waitForSelector('[aria-label="Timeline position"]', { visible: true })
+  } finally {
+    await browser?.close()
+    server?.closeAllConnections?.()
+    await new Promise(resolve => server ? server.close(resolve) : resolve())
+    await rm(directory, { recursive: true, force: true })
+  }
+})

@@ -1,0 +1,25 @@
+{
+  "name": "creative-canvas",
+  "version": "2.3.0",
+  "type": "module",
+  "description": "Creative Canvas, editor visual e temporal para imagens, ícones, posts, Reels, vídeo e áudio.",
+  "main": "index.js",
+  "manifest": {
+    "name": "Creative Canvas",
+    "icon": "CC",
+    "noBorder": "true"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.123",
+    "@iconify-json/simple-icons": "^1.2.93",
+    "@iconify/utils": "^3.0.2",
+    "animejs": "^4.2.2",
+    "archiver": "^8.0.0",
+    "fabric": "^7.4.0",
+    "logos": "*",
+    "sharp": "^0.34.5"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

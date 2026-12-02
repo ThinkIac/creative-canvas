@@ -1,0 +1,8 @@
+model Project {
+  id          String @id @default(uuid())
+  name        String
+  templateId  String
+  document    String
+  thumbnail   String?
+  revision    Int
+}
