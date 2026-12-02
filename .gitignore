@@ -4,6 +4,7 @@
 *.log
 
 # Local runtime data and generated files
+.database
 /.database
 /.database-*
 /.logos/
