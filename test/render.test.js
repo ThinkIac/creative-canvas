@@ -31,6 +31,14 @@ test('renderiza canvas retangular e forma com raio editável', () => {
   assert.match(svg, /rx="409\.6"/)
 })
 
+test('exporta retângulos com a largura, altura e raio do documento', () => {
+  const spec = normalizeCreative({
+    width: 720, height: 1280,
+    layers: [{ type: 'shape', shape: 'square', scale: .5, width: .75, height: .125, radius: .2, color: '#111111' }],
+  })
+  assert.match(renderSvg(spec), /<rect width="540" height="160" rx="32" fill="#111111"/)
+})
+
 function normalizeCreative({ width, height, layers }) {
   const spec = defaultSpec()
   spec.document.width = width

@@ -48,6 +48,12 @@ valores positivos significam vídeo, em segundos. `document.fps` controla os fra
 Camadas video/audio aceitam src data URL ou assetId retornado por
 creative_canvas_import_media. `timing: {start,duration,offset}` determina posição,
 comprimento e corte na origem. `volume: 0..1`, `muted: boolean` controlam áudio.
+`crop: {left, right, top, bottom, sourceWidth, sourceHeight}` recorta as bordas
+de imagens e vídeos. As bordas são frações da mídia original, as dimensões são
+em pixels, e cada par de bordas opostas preserva ao menos 1% da mídia.
+O recorte visual preserva o enquadramento original em `crop.reference`.
+`audioFadeIn` e `audioFadeOut` definem em segundos as rampas lineares de
+volume nas extremidades do trecho reproduzido. Use 0 para desativar cada rampa.
 `animation: {enter,exit,duration}` aceita none, fade, scale; slide-up na entrada e
 slide-down na saída. As durações são em segundos.
 creative_canvas_edit também aceita `{action:"document",changes:{duration:10,fps:30}}`

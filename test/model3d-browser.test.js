@@ -59,7 +59,7 @@ test('browser: imports Maker snapshot, edits 3D pose and seeks keyframes', { tim
     const hasRocket = () => {const c=document.querySelector('canvas.lower-canvas');if(!c)return false;const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let red=0;for(let i=0;i<p.length;i+=4)if(p[i]>140&&p[i+1]<80&&p[i+2]<80)red++;return red>300}
     await page.waitForFunction(hasRocket)
     await page.waitForSelector('.inspector.panel-visible', { visible: true })
-    await page.click('.clip-tabs button:nth-child(3)')
+    await page.click('.layer-timing .tabs button:nth-child(3)')
     await page.waitForSelector('.keyframe-add')
     await page.click('.keyframe-add')
     await page.$eval('[aria-label="Timeline position"]', el=>{el.value='2';el.dispatchEvent(new Event('input',{bubbles:true}))})
@@ -67,7 +67,7 @@ test('browser: imports Maker snapshot, edits 3D pose and seeks keyframes', { tim
     await page.evaluate(()=>{const label=[...document.querySelectorAll('.inspector label')].find(el=>el.textContent.includes('Rotation Z'));const input=label.querySelector('input');input.value='360';input.dispatchEvent(new Event('change',{bubbles:true}))})
     await page.waitForFunction(hasRocket)
     await page.click('.keyframe-add')
-    await page.waitForFunction(()=>document.querySelectorAll('.keyframe').length===2)
+    await page.waitForFunction(()=>document.querySelectorAll('.keyframe-row').length===2)
     await page.$eval('[aria-label="Timeline position"]', el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))})
     await page.waitForFunction(hasRocket)
     await page.evaluate(()=>{

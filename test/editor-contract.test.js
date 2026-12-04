@@ -17,7 +17,7 @@ test('canvas usa a página canônica do CreativeSpec ao montar e recarregar', ()
 
 test('criação abre imediatamente, salva depois do mount e camadas são clicáveis', () => {
   assert.match(index, /screen='editor'.*setTimeout\(\(\)=>\{stage\?\.reload\(\);void persist\(true\)\}/s)
-  assert.match(index, /on:click=\{\(\)=>stage\?\.selectLayer\(layer\.id\)\}/)
+  assert.match(index, /on:click=\{e=>toggleLayerSelection\(e,layer\.id\)\}/)
   assert.doesNotMatch(index, /background:\{type:'solid',color:'#2563eb'/)
 })
 
@@ -49,7 +49,7 @@ test('Adicionar descobre fontes de áudio e as insere na marcação atual', () =
   assert.match(index, /api\/sources/)
   assert.match(index, /sourceQuery/)
   assert.match(index, /sourcePreview/)
-  assert.match(index, /timing:\{start,duration,offset:0\}/)
+  assert.match(index, /timing:\{start,\s*duration,\s*offset:0\}/)
   assert.match(index, /assetId:asset\.id/)
   assert.match(index, /Myinstants/)
 })

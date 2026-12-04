@@ -10,6 +10,10 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
+
+
+LOCAL_BASE_MODEL = Path(__file__).resolve().parents[3] / ".local-data" / "creative-canvas" / "whisper-base"
 
 
 def main():
@@ -28,13 +32,21 @@ def main():
         raise RuntimeError("faster-whisper não está disponível neste Runtime") from error
 
     model_source = args.model_dir or args.model
-    model = WhisperModel(
-        model_source,
-        device="cpu",
-        compute_type="int8",
-        cpu_threads=max(1, os.cpu_count() or 1),
-        num_workers=1,
-    )
+    if not args.model_dir and args.model == "base" and (LOCAL_BASE_MODEL / "model.bin").is_file():
+        model_source = str(LOCAL_BASE_MODEL)
+    try:
+        model = WhisperModel(
+            model_source,
+            device="cpu",
+            compute_type="int8",
+            cpu_threads=max(1, min(4, os.cpu_count() or 1)),
+            num_workers=1,
+        )
+    except Exception as error:
+        raise RuntimeError(
+            f"Não foi possível carregar o modelo Whisper ({args.model}). "
+            "Verifique o modelo local ou o acesso do Runtime ao Hugging Face."
+        ) from error
     segments, info = model.transcribe(
         args.audio,
         language=None if args.language in ("", "auto", "detect") else args.language,

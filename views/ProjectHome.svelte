@@ -9,6 +9,8 @@
   export let projects = []
   export let templates = []
   export let loading = false
+  export let projectLoadError = ''
+  export let duplicatingProject = false
   let query = '', picker = false, choosingAction = true, custom = false, width = 1080, height = 1080, selectedFormat = null
   let pickerDialog, importInput
   const dispatch = createEventDispatcher()
@@ -79,16 +81,20 @@
           <button class="card" on:click={()=>dispatch('open',{project})}>
             <div class="thumb">
               {#if project.thumbnail}<img src={project.thumbnail} alt="">
-              {:else}<span>{project.spec.document.width} × {project.spec.document.height}</span>{/if}
+              {:else}<span>{project.width ?? project.spec?.document?.width} × {project.height ?? project.spec?.document?.height}</span>{/if}
             </div>
             <strong title={project.name}>{project.name}</strong>
-            <small>{project.spec.document.width} × {project.spec.document.height} · {new Date(project.updatedAt).toLocaleDateString('en-US')}</small>
+            <small>{project.width ?? project.spec?.document?.width} × {project.height ?? project.spec?.document?.height} · {new Date(project.updatedAt).toLocaleDateString('en-US')}</small>
+          </button>
+          <button class="duplicate" aria-label="Duplicate project" title="Duplicate project" disabled={duplicatingProject} on:click={()=>dispatch('duplicate',{project})}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></svg>
           </button>
           <button class="delete" aria-label="Delete project" on:click={()=>dispatch('delete',{project})}>×</button>
         </article>
       {/each}
     </div>
     {#if loading}<p class="status" role="status">Loading projects…</p>
+    {:else if projectLoadError}<div class="status" role="status">{projectLoadError} <button on:click={()=>dispatch('retry')}>Retry</button></div>
     {:else if query && !visible.length}<p class="status">No matching projects.</p>{/if}
     <input bind:this={importInput} type="file" accept=".json,application/json" on:change={importFile} hidden>
     {#if picker}
@@ -179,7 +185,10 @@
   .card small, .thumb span, .status { color: var(--tk-muted) }
   .thumb { display: grid; place-items: center; height: 146px; overflow: hidden; border: 1px solid var(--tk-border); border-radius: var(--tk-radius-md); background: var(--tk-surface) }
   .thumb img { width: 100%; height: 100%; object-fit: contain }
-  .delete { position: absolute; right: 5px; top: 5px; width: 36px; height: 36px; color: var(--tk-text); background: var(--tk-bg); border: 1px solid var(--tk-border-hi); border-radius: var(--tk-radius-md) }
+  .delete, .duplicate { position: absolute; top: 5px; width: 36px; height: 36px; color: var(--tk-text); background: var(--tk-bg); border: 1px solid var(--tk-border-hi); border-radius: var(--tk-radius-md) }
+  .delete { right: 5px }
+  .duplicate { right: 45px; display: grid; place-items: center }
+  .duplicate:disabled { opacity: .5; cursor: default }
   .new-project { width: 100%; color: var(--tk-text); border-style: dashed; border-color: var(--tk-border-hi) }
   .new-project:hover { background: var(--tk-surface-2) }
   .new-project svg { width: 22px; height: 22px }

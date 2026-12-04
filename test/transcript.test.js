@@ -41,7 +41,31 @@ test('transcrição usa o adaptador local e aplica o tempo da camada', async () 
 
 test('ação de transcrição usa o protocolo de cabeçalho público', () => {
   assert.equal(CREATIVE_CANVAS_HEADER_PROTOCOL, 'thinkiac.creative-canvas.header-actions/v1')
-  assert.deepEqual(builtinHeaderActions()[0], { id: 'audio-transcript', label: 'Analisar áudio', title: 'Transcrever e organizar palavras por tempo', endpoint: '/creative-canvas/api/transcript', method: 'POST', order: 40, requiresAudio: true })
+  assert.deepEqual(builtinHeaderActions()[0], { id: 'audio-transcript', label: 'Analyze audio', title: 'Transcribe and timestamp words', endpoint: '/creative-canvas/api/transcript', method: 'POST', order: 40, requiresAudio: true })
+})
+
+test('transcreve mídia gerenciada e converte a posição com corte e velocidade', async () => {
+  const assetId = 'c65c7a3e-0c75-436d-911c-86526ee99ffb'
+  const calls = []
+  const result = await transcribeLayers([
+    { id: 'silent', type: 'video', assetId, muted: true },
+    { id: 'voice', type: 'audio', assetId, timing: { start: 10, offset: 3, duration: 2 }, playbackRate: 2 },
+  ], {
+    duration: 11,
+    readAsset: async id => {
+      assert.equal(id, assetId)
+      return { hasAudio: true, duration: 30 }
+    },
+    runner: async (command, args) => {
+      calls.push({ command, args })
+      return command === 'python3' ? JSON.stringify({ words: [{ word: 'teste', start: .4, end: 2.2 }] }) : ''
+    },
+  })
+  assert.equal(calls.length, 2)
+  assert.deepEqual(calls[0].args.slice(5, 7), ['-ss', '3'])
+  assert.match(calls[0].args[8], new RegExp(`${assetId}\\.media$`))
+  assert.deepEqual(calls[0].args.slice(9, 11), ['-t', '2'])
+  assert.deepEqual(result.words, [{ id: 'word-1', word: 'teste', start: 10.2, end: 11, confidence: null, layerId: 'voice' }])
 })
 
 test('preserva a transcrição no documento ao salvar', () => {

@@ -41,3 +41,16 @@ test('inclui composição Motion Canvas no frame e no MP4', async () => {
   const mp4 = await renderVideo(spec(), 'mp4')
   assert.equal(mp4.subarray(4, 8).toString(), 'ftyp')
 })
+
+test('velocidade acelera o conteúdo interno da composição', async () => {
+  const { speedLayer } = await import('../lib/playback-speed.js')
+  const project = spec()
+  project.document.duration = 10
+  project.layers[0].timing = { start: 4, duration: 2, offset: 0 }
+  const normal = await renderCompositionSvg(project, 5)
+  const layer = speedLayer(project.layers[0], 8, 10)
+  const faster = normalizeSpec({ ...project, layers: [layer], pages: [{ ...project.pages[0], layers: [layer] }] })
+  const accelerated = await renderCompositionSvg(faster, 4.125)
+  assert.match(normal, /stroke-dashoffset="0\.5"/)
+  assert.match(accelerated, /stroke-dashoffset="0\.5"/)
+})

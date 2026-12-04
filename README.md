@@ -8,7 +8,7 @@ Thinkiac’s editor for images, posts, icons, Stories, and Reels. Combine text, 
 2. Select the **+** card to open **New** or **Import**. Choose **New** for a preset or custom canvas, or **Import** to open a Creative Canvas JSON file.
 3. Use **Add → Text** to add your first layer. Open **Settings** to edit its text, typography, color, or alignment.
 4. Use **Layers** to select or reorder elements. The **×** button asks for confirmation before deleting a layer.
-5. Select **Animate** to add a timeline. Select a track and use **Time**, **Animation**, or **Keyframes**. Preview with **Play**, then choose **Export** to generate a file.
+5. Select **Animate** to add a timeline. Select a track and open **Settings** to edit **Time**, **Animation**, or **Keyframes**. Preview with **Play**, then choose **Export** to generate a file.
 
 ## Vertical video
 

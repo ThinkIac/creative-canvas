@@ -38,3 +38,16 @@ for (const id of ['simple-icons:youtubeshorts', 'lucide:rocket']) {
     assert.equal(object.data.icon, id)
   })
 }
+
+test('icon outline and fill are separate in Fabric and SVG export', async () => {
+  const { renderSvg } = await import('../lib/render.js')
+  const { fabricObjectToLayer } = await import('../lib/canvas-adapter.js')
+  const icon = 'lucide:heart'
+  const layer = { id:'heart', type:'iconify', icon, color:'#ff0000', iconFill:'#00ff00', scale:.3, x:.5, y:.5 }
+  const object = await createIconObject(fabric, getIcon(icon), layer, 100, 100)
+  assert.match(object.toSVG(), /stroke: rgb\(255,0,0\)/)
+  assert.match(object.toSVG(), /fill: rgb\(0,255,0\)/)
+  assert.equal(fabricObjectToLayer(object,100,100).color,layer.color)
+  const svg = renderSvg({document:{width:100,height:100},layers:[layer]})
+  assert.match(svg, /fill="#00ff00" stroke="#ff0000"/)
+})
